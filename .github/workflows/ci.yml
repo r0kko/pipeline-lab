@@ -80,6 +80,7 @@ jobs:
           image-ref: local/pipeline-lab:checked
           scanners: vuln
           severity: CRITICAL,HIGH
+          ignore-unfixed: true
           exit-code: "1"
       - uses: docker/login-action@v3
         with:

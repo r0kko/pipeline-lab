@@ -114,3 +114,35 @@ jobs:
           done <<< "$TAGS"
           test "${#args[@]}" -gt 0
           docker buildx imagetools create --prefer-index=false "${args[@]}" "$ref"
+
+  smoke:
+    needs: docker
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    env:
+      VERSION: ${{ needs.docker.outputs.version }}
+      TAG: ${{ needs.docker.outputs.tag }}
+      DIGEST: ${{ needs.docker.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Скачать и проверить версию
+        run: |
+          set -euo pipefail
+          docker pull "$IMAGE:$TAG"
+          docker image inspect "$IMAGE:$TAG" --format '{{json .RepoDigests}}' \
+            | jq -e --arg ref "$IMAGE@$DIGEST" 'index($ref) != null'
+          docker run -d --name smoke -p 127.0.0.1:8000:8000 "$IMAGE@$DIGEST"
+          bash scripts/smoke.sh "$VERSION"
+      - name: Показать лог при ошибке
+        if: failure()
+        run: docker logs smoke
+      - name: Остановить контейнер
+        if: always()
+        run: docker rm -f smoke

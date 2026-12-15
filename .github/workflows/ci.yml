@@ -15,6 +15,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            app/requirements-dev.txt
+            app/requirements.txt
       - run: python -m pip install -r app/requirements-dev.txt
       - run: ruff check app
       - run: pytest app/tests -v
@@ -39,6 +43,8 @@ jobs:
           provenance: false
           tags: local/pipeline-lab:checked
           build-args: APP_VERSION=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
       - name: Проверить образ в Trivy
         uses: aquasecurity/trivy-action@v0.36.0
         with:

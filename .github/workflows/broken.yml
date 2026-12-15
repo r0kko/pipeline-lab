@@ -1,7 +1,4 @@
-# СЛОМАННЫЙ workflow для задания lesson2/task04.
-# Здесь спрятаны ТРИ ошибки. Workflow не запустится / не допушит образ.
-# Найдите и исправьте все три — подсказок нет, логи GitHub Actions помогут.
-name: ci
+name: diagnostic
 
 on:
   push:
@@ -9,7 +6,6 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/DEMO-APP
@@ -23,28 +19,26 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r app/requirements-dev.txt
-        - run: ruff check app
+      - run: ruff check app
       - run: pytest app/tests -v
 
   docker:
     needs: lint-test
+    permissions:
+      contents: read
+      packages: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Build image
-        run: docker build --build-arg APP_VERSION=${{ github.sha }} -t $IMAGE:${{ github.sha }} app
+        run: docker build --build-arg APP_VERSION="$GITHUB_SHA" -t "$IMAGE:diagnostic-$GITHUB_SHA" app
       - name: Scan image with Trivy
         uses: aquasecurity/trivy-action@v0.36.0
         with:
-          image-ref: ${{ env.IMAGE }}:${{ github.sha }}
+          version: v0.77.0
+          scanners: vuln
+          image-ref: ${{ env.IMAGE }}:diagnostic-${{ github.sha }}
           severity: CRITICAL
           exit-code: "1"
       - name: Push image
-        uses: docker/build-push-action@v6
-        with:
-          context: app
-          push: true
-          build-args: APP_VERSION=${{ github.sha }}
-          tags: |
-            ${{ env.IMAGE }}:${{ github.sha }}
-            ${{ env.IMAGE }}:latest
+        run: docker push "$IMAGE:diagnostic-$GITHUB_SHA"

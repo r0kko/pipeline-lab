@@ -60,20 +60,18 @@ jobs:
           provenance: false
           build-args: APP_VERSION=${{ github.sha }}
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
-      - name: Сверить конфигурацию и присвоить теги
+      - name: Сверить digest и присвоить теги
         env:
-          CHECKED_ID: ${{ steps.build.outputs.imageid }}
+          CHECKED_DIGEST: ${{ steps.build.outputs.digest }}
           DIGEST: ${{ steps.push.outputs.digest }}
           TAGS: |
             ${{ env.IMAGE }}:${{ github.sha }}
             ${{ env.IMAGE }}:latest
         run: |
           set -euo pipefail
-          test -n "$CHECKED_ID"
-          test -n "$DIGEST"
+          [[ "$CHECKED_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
+          test "$CHECKED_DIGEST" = "$DIGEST"
           ref="$IMAGE@$DIGEST"
-          docker buildx imagetools inspect --raw "$ref" \
-            | jq -e --arg id "$CHECKED_ID" '.config.digest == $id'
           args=()
           while IFS= read -r tag; do
             if [[ -n "$tag" ]]; then

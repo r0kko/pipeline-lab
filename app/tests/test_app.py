@@ -17,6 +17,13 @@ def test_index_contains_version():
     assert "version" in payload
 
 
+def test_index_links_to_health():
+    api = client()
+    url = api.get("/").get_json()["health_url"]
+    assert url == "/health"
+    assert api.get(url).get_json() == {"status": "ok"}
+
+
 def test_health_is_ok():
     payload = client().get("/health").get_json()
     assert payload == {"status": "ok"}
